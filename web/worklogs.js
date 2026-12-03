@@ -211,10 +211,11 @@
     function parseFile(text, label) {
       try { return JSON.parse(text.replace(/^\uFEFF/, '')) } catch (_) { throw new Error(label + '格式错误，请选择有效的文件。') }
     }
-    async function importWork(current) {
+    async function importWork(current, previewRules) {
       var body = { sourceName: s.sourceName.trim() || '粘贴日志', columnMap: {} }
       s.columns.forEach(function (r) { if (!r.name.trim()) throw new Error('请填写原表列名，或删除空映射。'); body.columnMap[r.key] = r.name.trim() })
-      if (s.importRules) { checkMappings(s.importRules); body.rules = s.importRules }
+      var importRules = previewRules || s.importRules
+      if (importRules) { checkMappings(importRules); body.rules = copy(importRules) }
       if (s.file) {
         if (s.file.size > 10 * 1024 * 1024) throw new Error('工时文件不得超过 10 MiB')
         body.sourceName = s.sourceName.trim() ? s.sourceName.trim() + ' (' + s.file.name + ')' : s.file.name
@@ -229,13 +230,13 @@
       }
       if (!current() || !await save(current)) return
       var batch = await opts.api(BASE + '/import', { method: 'POST', body: body })
-      if (current()) { accept(batch); s.message = '已导入 ' + batch.rows.length + ' 条工时。' }
+      if (current()) { accept(batch); s.previewFileBatch = s.file ? batch.id : null; s.message = '已生成 ' + batch.rows.length + ' 条明细。' }
     }
     function renderImport() {
-      var area = details(shell, '导入工时或回执', 'import', 'wl-card')
+      var area = section('导入日志')
       var grid = add(area, 'div', null, 'wl-form-grid')
       field(grid, '来源名称', s.sourceName, function (v) { s.sourceName = v }, 'text', s.busy).placeholder = '可选'
-      var upload = field(grid, '工时文件', '', function (file) { s.file = file; if (file) s.importText = ''; render() }, 'file', s.busy)
+      var upload = field(grid, '工时文件', '', function (file) { s.file = file; s.previewFileBatch = null; if (file) s.importText = ''; if (file && /\.xlsx$/i.test(file.name)) run(importWork); else render() }, 'file', s.busy)
       upload.accept = '.xlsx,.json'
       var chosen = s.file && add(grid, 'small', s.file.name)
       field(grid, '工作表名称', s.sheetName, function (v) { s.sheetName = v }, 'text', s.busy).placeholder = '默认首个有数据的工作表'
@@ -245,7 +246,7 @@
       var rulesArea = details(area, '本次导入规则', 'importRules')
       var rules = s.importRules || copy(s.catalog.rules || RULE_DEFAULTS)
       ruleFields(rulesArea, rules, s.busy, '导入', function () { s.importRules = rules })
-      button(area, '导入为草稿', function () { run(importWork) }, s.busy)
+      button(area, '生成预览', function () { run(importWork) }, s.busy)
       var history = details(area, '从文件导入只读回执', 'receipt')
       var file = field(history, '回执文件', '', function (v) { s.receipt = v; render() }, 'file', s.busy)
       file.accept = '.json'
@@ -272,13 +273,6 @@
       var row = { newRow: true, id: 'manual-' + Date.now() + '-' + ++rowNumber, date: date, dateConfirmed: true, name: '', work: '', hours: null, projectId: last && last.projectId || null, projectName: last && last.projectName || '', executionId: last && last.executionId || null, assignedTo: last && last.assignedTo || b.account || '', type: 'devel', tripGroup: '', realStarted: '', finishedDate: '' }
       b.rows.push(row); s.query = ''; invalidate()
       return row.id
-    }
-    function newBatch() {
-      run(async function (current) {
-        if (!await save(current)) return
-        var batch = await opts.api(BASE + '/import', { method: 'POST', body: { sourceName: '手工录入', rows: [] } })
-        if (current()) { accept(batch); addRow() }
-      })
     }
     function updateTotal() {
       var rows = s.batch.rows, pending = rows.filter(function (r) { return r.hours == null }).length
@@ -439,6 +433,11 @@
       var b = s.batch, disabled = !editable()
       var area = details(shell, '分配与排程规则', 'rules', 'wl-card')
       ruleFields(area, b.rules, disabled, '', function () { invalidate() })
+      button(area, '重新生成预览', function () { run(async function (current) {
+        var rules = copy(s.batch.rules)
+        await importWork(current, rules)
+      }) }, disabled || !s.file || s.previewFileBatch !== b.id)
+      if (s.file && s.previewFileBatch === b.id) add(area, 'small', '重新生成会按原文件和当前规则创建新的预览，当前修改会先保存。')
       button(area, '按每日目标重新分配', function () { run(async function (current) {
         if (!await save(current)) return
         var batch = await opts.api(path('/allocate'), { method: 'POST', body: { revision: s.batch.revision } })
@@ -458,7 +457,7 @@
     function renderActions(area) {
       var b = s.batch, checked = !!s.token && s.checkedRevision === b.revision && !s.dirty
       var tools = add(area, 'div', null, 'wl-toolbar')
-      button(tools, '保存工时表', function () { run(async function (current) { if (await save(current)) s.message = '工时表已保存。' }) }, !editable() || !s.dirty, 'wl-primary')
+      button(tools, '保存修改', function () { run(async function (current) { if (await save(current)) s.message = '修改已保存。' }) }, !editable() || !s.dirty, 'wl-primary')
       button(tools, '预检', function () { run(async function (current) {
         s.token = null; s.checkedRevision = null; s.write = false; s.actual = false; s.preflight = null
         if (!await save(current)) return
@@ -549,7 +548,7 @@
       ;(entry.fields || []).forEach(function (f) { diff(auditLabels[f.field] || f.field, f.field, f.before, f.after) })
     }
     function renderHistory(area, batch) {
-      var events = { create: '新建工时表', save: '保存批次', edit: '编辑工时表', 'confirmed-submit': '确认提交', 'interrupted-recovery': '恢复中断批次', 'receipt-import-local-only': '导入本地回执' }
+      var events = { create: '创建批次', save: '保存批次', edit: '编辑明细', 'confirmed-submit': '确认提交', 'interrupted-recovery': '恢复中断批次', 'receipt-import-local-only': '导入本地回执' }
       var history = batch.history || []
       if (!history.length) return
       var body = table(area, ['操作时间', '操作', '版本', '记录'])
@@ -586,7 +585,7 @@
       actions = null; total = null; refreshSummaries = null; timeConfirmationControl = null; shell.replaceChildren(); shell.setAttribute('aria-busy', String(s.busy))
       var header = add(shell, 'header', null, 'wl-header')
       add(header, 'h2', '工时工作台'); var controls = add(header, 'div', null, 'wl-toolbar')
-      button(controls, '新建工时表', newBatch, s.busy, 'wl-primary'); button(controls, '刷新列表', refresh, s.busy)
+      button(controls, '刷新列表', refresh, s.busy)
       feedback = null
       if (s.message || s.busy) {
         feedback = add(shell, 'p', s.message || '正在处理…', s.error ? 'wl-error' : 'wl-feedback')
@@ -596,11 +595,12 @@
         var date = b.createdAt ? b.createdAt.slice(0, 10) + ' · ' : ''
         return { id: b.id, name: date + (b.source && b.source.name || b.id) + ' · ' + (STATES[b.state] || b.state) + ' · ' + (b.summary && b.summary.count || 0) + ' 条' }
       })
-      select(shell, '工时表', s.selected, [{ id: '', name: '选择工时表' }].concat(available), function (id) { if (id) loadBatch(id, false) }, (s.busy && !!s.batch) || !s.batches.length)
       var datalist = add(shell, 'datalist'); datalist.id = projectList
       ;(s.catalog.projects || []).forEach(function (p) { if (!Number(p.deleted)) add(datalist, 'option').value = p.name })
       renderImport()
-      if (!s.batch) { if (!s.busy && !s.batches.length) add(shell, 'p', '暂无工时表，可新建或导入。', 'wl-feedback'); return }
+      var previous = details(shell, '历史批次', 'batches', 'wl-card')
+      select(previous, '历史批次', s.selected, [{ id: '', name: '选择批次' }].concat(available), function (id) { if (id) loadBatch(id, false) }, (s.busy && !!s.batch) || !s.batches.length)
+      if (!s.batch) { if (!s.busy) add(shell, 'p', '选择 Excel 文件生成明细预览。', 'wl-feedback'); return }
       var b = s.batch
       b.rules = b.rules || copy(s.catalog.rules || RULE_DEFAULTS)
       renderRows(); renderSummaries(b); renderRules()

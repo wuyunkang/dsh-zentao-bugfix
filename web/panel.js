@@ -1117,8 +1117,8 @@
     var logTab = el('button', { type: 'button', class: 'btn', text: '工时登记', title: '登记工时或将日志转为任务', 'aria-pressed': 'false' })
     var stay = el('button', { type: 'button', class: 'btn', text: '继续编辑' })
     var discard = el('button', { type: 'button', class: 'btn btn-quiet', text: '放弃修改并切换' })
-    var leavePrompt = el('div', { class: 'field-buttons', hidden: true, role: 'group', 'aria-label': '工时表有未保存的修改' }, [
-      text('span', null, '工时表有未保存的修改。'), stay, discard,
+    var leavePrompt = el('div', { class: 'field-buttons', hidden: true, role: 'group', 'aria-label': '明细有未保存的修改' }, [
+      text('span', null, '明细有未保存的修改。'), stay, discard,
     ])
     function showBugWorkspace() {
       leavePrompt.hidden = true

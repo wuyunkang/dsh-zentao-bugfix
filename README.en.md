@@ -19,7 +19,7 @@ Right sidebar "禅道 Bug" tab (iframe panel carrying the current session id)
 
 ## Worklog entry and task submission
 
-Open **工时登记** in the ZenTao sidebar. Select **新建工时表** to enter work directly in the table. You can search, add, edit, split and remove items. To start from existing records, upload an XLSX workbook or JSON log file, or paste a table with headers from Excel. Configure source columns and keyword-to-project mappings in the table editors.
+Open **工时登记** in the ZenTao sidebar. Selecting an XLSX file immediately generates an editable preview. You can search, add, edit, split and remove items. After changing the rules, select **重新生成预览** to parse the selected file again. The previous edits are saved in batch history. To start from existing records, upload an XLSX workbook or JSON log file, or paste a table with headers from Excel. Configure source columns and keyword-to-project mappings in the table editors.
 
 Each site has a daily allocation target, initially 8 hours. Saving distributes available time among blank entries in half-hour increments and preserves entered hours. A 3.5-hour day and a 9.5-hour day can both be submitted. Explicit redistribution recalculates existing allocations. The default minimum for a shipyard visit is 4 hours, shared across its project items. Project and execution choices come from the site catalog. Supplementary dates such as “补15” require confirmation of the year and month.
 
