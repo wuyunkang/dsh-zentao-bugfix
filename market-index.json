@@ -34,6 +34,15 @@
             "url": "https://github.com/wuyunkang/dsh-zentao-bugfix.git",
             "commit": "435e3d95009fb2652ea52c82ab027553598cc054"
           }
+        },
+        {
+          "version": "0.2.4",
+          "publishTimestamp": 1796262619,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/wuyunkang/dsh-zentao-bugfix.git",
+            "commit": "9fe707546d7a5a85954c07c420dd8ca238b7b3b8"
+          }
         }
       ]
     }
