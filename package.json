@@ -1,6 +1,6 @@
 {
   "name": "dsh-zentao-bugfix",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "DSH 禅道工作台：保留 Bug 修复，支持日志导入、项目日期工时预览、确认后可恢复创建及完成任务与核验回执",
   "type": "module",
   "main": "index.js",
