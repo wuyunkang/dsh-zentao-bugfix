@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "title": "禅道工作台插件",
+  "plugins": [
+    {
+      "name": "dsh-zentao-bugfix",
+      "title": "禅道工作台",
+      "description": "禅道 Bug 工作台与日志工时补录",
+      "homepage": "https://github.com/wuyunkang/dsh-zentao-bugfix",
+      "versions": [
+        {
+          "version": "0.2.1",
+          "publishTimestamp": 1796261422,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/wuyunkang/dsh-zentao-bugfix.git",
+            "commit": "f5225acd949c8670e991ea6ecd70181d2a0fbe80"
+          }
+        }
+      ]
+    }
+  ]
+}
