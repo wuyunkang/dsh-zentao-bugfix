@@ -243,9 +243,14 @@
       field(area, '粘贴表格（含表头）', s.importText, function (v) { s.importText = v; if (s.file) { s.file = null; upload.value = ''; if (chosen) chosen.remove() } }, 'textarea', s.busy).placeholder = '从 Excel 复制工作日期、工作内容等列'
       var columns = details(area, '自定义列映射', 'columns')
       columnFields(columns)
-      var rulesArea = details(area, '本次导入规则', 'importRules')
+      var rulesArea = details(area, '导入规则', 'importRules')
       var rules = s.importRules || copy(s.catalog.rules || RULE_DEFAULTS)
       ruleFields(rulesArea, rules, s.busy, '导入', function () { s.importRules = rules })
+      button(rulesArea, '保存导入规则', function () { run(async function (current) {
+        checkMappings(rules)
+        var saved = await opts.api(BASE + '/rules', { method: 'PUT', body: { rules: rules } })
+        if (current()) { s.catalog.rules = saved; s.importRules = null; s.message = '导入规则已保存。' }
+      }) }, s.busy)
       button(area, '生成预览', function () { run(importWork) }, s.busy)
       var history = details(area, '从文件导入只读回执', 'receipt')
       var file = field(history, '回执文件', '', function (v) { s.receipt = v; render() }, 'file', s.busy)

@@ -59,6 +59,17 @@ test('日志路由沿用认证同源闸，导入和恢复不绕过授权服务',
   assert.deepEqual(JSON.parse(json.body.toString()).value, { tasks: [] })
 })
 
+test('保存导入规则接口沿用同源保护并只接受 PUT', async () => {
+  const calls = []
+  const handler = createRequestHandler({ config, ready: true, worklogs: { saveRules: async rules => { calls.push(rules); return rules } } })
+  const request = (method, origin) => ({ method, url: '/z/api/worklogs/rules', socket: { remoteAddress: '127.0.0.1' }, headers: { host: 'local.test', origin }, body: { rules: { dailyHours: 6 } } })
+  let res = response(); await handler(request('PUT', 'http://local.test'), res)
+  assert.equal(res.status, 200); assert.deepEqual(calls, [{ dailyHours: 6 }])
+  res = response(); await handler(request('POST', 'http://local.test'), res); assert.equal(res.status, 405)
+  res = response(); await handler(request('PUT', 'https://evil.test'), res); assert.equal(res.status, 403)
+  assert.equal(calls.length, 1)
+})
+
 test('日志新上传路由限流/限大小，不放宽原Bug JSON限制', async () => {
   const handler = createRequestHandler({ config, ready: true, worklogs: { importDraft: async () => ({ id: 'b' }) } })
   let res

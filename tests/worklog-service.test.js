@@ -49,6 +49,23 @@ async function fixture(t, options = {}) {
 }
 const permit = p => ({ revision: p.batch.revision, confirmationToken: p.confirmationToken, confirmWrite: true, confirmActual: true })
 
+test('导入规则可独立保存，重启后按站点用于新导入，非法规则不覆盖', async t => {
+  const f = await fixture(t)
+  const original = await f.draft()
+  const rules = { ...original.rules, dailyHours: 6, mappings: [{ keywords: ['下水'], projectName: '船舶下水仿真' }] }
+  await f.service.saveRules(rules)
+  await assert.rejects(() => f.service.saveRules({ ...rules, dailyHours: -1 }))
+  const reloaded = createWorklogStore({ dataDir: f.dir }); await reloaded.load()
+  const service = createWorklogService({ store: reloaded, gateway: f.gateway })
+  assert.deepEqual((await service.catalog()).rules, rules)
+  const imported = await service.importDraft({ rows: [{ date: '2026-09-15', work: '下水计算' }] })
+  assert.equal(imported.rules.dailyHours, 6)
+  assert.equal(imported.rows[0].hours, 6)
+  assert.equal((await service.get(original.id)).rules.dailyHours, 8)
+  f.switchIdentity({ site: 'http://other.test' })
+  assert.equal((await service.catalog()).rules.dailyHours, 8)
+})
+
 test('完整提交创建/完成/回读，同日历史日期与实际工时保持', async t => {
   const f = await fixture(t), pre = await f.ready()
   await f.service.submit(pre.batch.id, permit(pre)); await f.service.drain()

@@ -38,6 +38,23 @@ function setup(handler, options = {}) {
   const mounted = context.DSHWorklogs.mount(root, { api, ...options })
   return { root, calls, timers, mounted }
 }
+
+test('导入规则可单独保存，并在再次打开时显示已保存值', async () => {
+  let saved = { dailyHours: 8, step: 0.5, tripMinHours: 4, startTime: '09:00', breakStart: '12:00', breakEnd: '13:00', timeZone: 'Asia/Shanghai', mappings: [] }
+  const handler = (p, o) => {
+    if (p.endsWith('/catalog')) return { rules: saved }
+    if (p.endsWith('/rules')) { saved = o.body.rules; return saved }
+  }
+  const ui = setup(handler); await settle()
+  set(ui.root, '导入每日分配目标', 6)
+  button(ui.root, '保存导入规则').click(); await settle()
+  assert.equal(saved.dailyHours, 6)
+  assert.match(ui.root.textContent, /导入规则已保存/)
+  ui.mounted.destroy()
+  const reopened = setup(handler); await settle()
+  assert.equal(input(reopened.root, '导入每日分配目标').value, '6')
+  reopened.mounted.destroy()
+})
 test('普通安全 script；主题与窄栏 CSS 合同', () => {
   assert.doesNotMatch(source, /\binnerHTML\b|\bimport\s|\b(?:alert|confirm|prompt)\s*\(/)
   assert.match(source, /globalThis\.DSHWorklogs = \{ mount: mount \}/)
