@@ -332,3 +332,14 @@ test('历史回执重复导入只本地保存，不执行远端写入', async t 
   const exported = await f.service.receipt(b.id, 'json')
   assert.equal(exported.tasks[0].id, 361); assert.equal(exported.tasks[0].hours, 8)
 })
+
+test('导入过程异常应指出出错环节，帮助定位而不泄露用户日志内容', async t => {
+  const f = await fixture(t)
+  f.client.listProjects = async () => { throw new TypeError('private input details') }
+  await assert.rejects(f.service.importDraft({ rows: [{date:'2026-11-01',work:'事项'}] }), e => {
+    assert.equal(e.code, 'worklog-import')
+    assert.match(e.message, /读取禅道目录/)
+    assert.doesNotMatch(e.message, /private input/)
+    return true
+  })
+})
