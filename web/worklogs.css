@@ -1,0 +1,276 @@
+.wl-workspace {
+  --wl-line: var(--panel-line, rgba(127, 127, 127, .38));
+  --wl-divider: var(--panel-line-soft, rgba(127, 127, 127, .22));
+  --wl-fill: var(--panel-fill, rgba(127, 127, 127, .10));
+  --wl-accent: var(--panel-accent, #3b6ef0);
+  --wl-radius: var(--panel-radius-sm, 7px);
+  container: worklogs / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--panel-gap, 10px);
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wl-workspace,
+.wl-workspace *,
+.wl-workspace *::before,
+.wl-workspace *::after { box-sizing: border-box; }
+
+.wl-workspace .wl-header,
+.wl-workspace .wl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.wl-workspace h2,
+.wl-workspace h3,
+.wl-workspace h4 { line-height: 1.4; overflow-wrap: anywhere; }
+
+.wl-workspace h2 { margin: 0 auto 0 0; font-size: 16px; }
+.wl-workspace h3 { margin: 0 0 10px; font-size: 14px; }
+.wl-workspace h4 { margin: 12px 0 6px; font-size: 13px; }
+.wl-workspace p { margin: 6px 0; overflow-wrap: anywhere; }
+.wl-workspace small { font-size: 12px; overflow-wrap: anywhere; }
+
+.wl-workspace .wl-card {
+  min-width: 0;
+  padding: var(--panel-pad, 11px 12px);
+  background: var(--panel-card, rgba(127, 127, 127, .05));
+  border: 1px solid var(--wl-divider);
+  border-radius: var(--panel-radius, 10px);
+}
+
+.wl-workspace summary {
+  padding: 3px 0;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wl-workspace details[open] > summary { margin-bottom: 6px; }
+
+.wl-workspace .wl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 6px 0;
+}
+
+.wl-workspace .wl-field > span,
+.wl-workspace small { color: color-mix(in srgb, currentColor 82%, transparent); }
+
+.wl-workspace .wl-field > span { font-size: 12px; overflow-wrap: anywhere; }
+
+.wl-workspace .wl-field:has(> input[type="checkbox"]) {
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 30px;
+}
+
+.wl-workspace .wl-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 6px 12px;
+  align-items: start;
+}
+
+.wl-workspace .wl-toolbar { align-items: end; margin-bottom: 8px; }
+.wl-workspace .wl-header > .wl-toolbar { margin-bottom: 0; }
+.wl-workspace .wl-toolbar > .wl-field { flex: 1 1 170px; max-width: 32em; }
+.wl-workspace .wl-form-grid > .wl-field,
+.wl-workspace .wl-toolbar > .wl-field { margin: 0; }
+.wl-workspace .wl-summary { margin-inline-start: auto; align-self: center; font-variant-numeric: tabular-nums; }
+.wl-workspace .wl-context { margin: 0; font-size: 12px; }
+.wl-workspace .wl-actions { margin-top: 10px; }
+
+.wl-workspace :is(input, textarea, select, button) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--wl-line);
+  border-radius: var(--wl-radius);
+  background: var(--wl-fill);
+  color: inherit;
+  font: inherit;
+}
+
+.wl-workspace :is(input, textarea, select) { width: 100%; }
+.wl-workspace select { text-overflow: ellipsis; }
+.wl-workspace option { color: CanvasText; background: Canvas; }
+.wl-workspace textarea { min-height: 66px; resize: vertical; }
+
+.wl-workspace input[type="checkbox"] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--wl-accent);
+}
+
+.wl-workspace button { cursor: pointer; line-height: 1.35; overflow-wrap: anywhere; }
+.wl-workspace button:hover:enabled { background: var(--panel-fill-strong, rgba(127, 127, 127, .18)); }
+.wl-workspace button.wl-primary { border-color: var(--wl-accent); background: var(--wl-accent); color: #fff; font-weight: 600; }
+.wl-workspace button.wl-primary:hover:enabled { background: var(--wl-accent); filter: brightness(1.08); }
+.wl-workspace :is(.wl-card, td) > button { margin: 3px 5px 3px 0; }
+.wl-workspace :disabled { opacity: .65; cursor: not-allowed; }
+.wl-workspace :focus-visible { outline: 2px solid var(--wl-accent); outline-offset: 1px; }
+
+.wl-workspace .wl-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wl-workspace table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-workspace :is(th, td) {
+  min-width: 0;
+  padding: 8px 7px;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--wl-divider);
+}
+
+.wl-workspace th {
+  background: var(--panel-head, rgba(127, 127, 127, .14));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wl-workspace th:first-child { border-start-start-radius: var(--wl-radius); }
+.wl-workspace th:last-child { border-start-end-radius: var(--wl-radius); }
+.wl-workspace td .wl-field { margin: 0; }
+.wl-workspace td .wl-field + .wl-field { margin-top: 5px; }
+.wl-workspace td details { margin-top: 3px; }
+.wl-workspace td summary { font-weight: 500; }
+.wl-workspace .wl-rows { min-width: 820px; table-layout: fixed; }
+.wl-workspace .wl-rows th:first-child { width: 22%; }
+.wl-workspace .wl-rows th:nth-child(2) { width: 16%; }
+.wl-workspace .wl-rows th:nth-child(3) { width: 8%; }
+.wl-workspace .wl-rows th:nth-child(4) { width: 18%; }
+.wl-workspace .wl-rows td:last-child > :is(strong, span) { display: block; }
+.wl-workspace .wl-compact { font-size: 12px; }
+
+/* 历史工时和执行中的条目仍需核对，保留只读值的文字对比度。 */
+.wl-workspace .wl-rows :is(input, select, textarea):disabled {
+  opacity: 1;
+  background: transparent;
+  border-color: var(--wl-divider);
+}
+
+.wl-workspace .wl-row-error { background: rgba(210, 74, 67, .09); }
+.wl-workspace .wl-row-error > td:first-child { box-shadow: inset 3px 0 var(--panel-error, #d24a43); }
+
+.wl-workspace :is(.wl-feedback, .wl-warning, .wl-error) {
+  margin: 0;
+  padding: 6px 9px;
+  border-inline-start: 3px solid var(--wl-accent);
+  border-radius: 3px;
+  background: var(--wl-fill);
+}
+
+.wl-workspace .wl-warning { border-color: var(--panel-warn, #cc8a00); }
+.wl-workspace .wl-error { border-color: var(--panel-error, #d24a43); }
+.wl-workspace pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; margin: 6px 0; }
+
+.wl-workspace .wl-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* DSH 侧栏和独立面板使用同一结构，按工作区的实际宽度切换。 */
+@container worklogs (max-width: 860px) {
+  .wl-workspace .wl-rows,
+  .wl-workspace .wl-rows > tbody { display: block; min-width: 0; }
+
+  .wl-workspace .wl-rows > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .wl-workspace .wl-rows > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: 7px 10px;
+    margin: 1px 1px 8px;
+    padding: 10px;
+    border: 1px solid var(--wl-line);
+    border-radius: var(--wl-radius);
+  }
+
+  .wl-workspace .wl-rows > tbody > tr:last-child { margin-bottom: 1px; }
+  .wl-workspace .wl-rows > tbody > tr > td { padding: 0; border: 0; }
+  .wl-workspace .wl-rows > tbody > tr > :is(td:first-child, td:last-child) { grid-column: 1 / -1; }
+  .wl-workspace .wl-rows > tbody > tr > td[data-label]:is(:last-child, :has(> .wl-field > .wl-sr-only))::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .wl-workspace .wl-rows > tbody > tr.wl-row-error { border-inline-start: 3px solid var(--panel-error, #d24a43); }
+  .wl-workspace .wl-rows > tbody > tr.wl-row-error > td:first-child { box-shadow: none; }
+}
+
+@container worklogs (max-width: 520px) {
+  .wl-workspace .wl-compact,
+  .wl-workspace .wl-compact > tbody { display: block; }
+  .wl-workspace .wl-compact > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wl-workspace .wl-compact > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+    gap: 5px 8px;
+    padding: 8px 2px;
+    border-top: 1px solid var(--wl-divider);
+  }
+  .wl-workspace .wl-compact > tbody > tr > td { padding: 0; border: 0; }
+  .wl-workspace .wl-compact > tbody > tr > td[data-label]:not(:has(.wl-field > span:not(.wl-sr-only)))::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 480px) {
+  .wl-workspace .wl-card { padding: 9px; }
+  .wl-workspace .wl-header { gap: 6px; }
+}
+
+@media (pointer: coarse) {
+  .wl-workspace :is(button, select, input:not([type="checkbox"]), summary) { min-height: 40px; }
+}

@@ -1,0 +1,1113 @@
+/**
+ * 面板样式：右侧栏里的窄 iframe 是主要场景，宽窗口下也不该散架。
+ *
+ * 四条约束：
+ * 1. 颜色只用 `currentColor` / `inherit` / `rgba(127,127,127,…)` 这类中性色 + 一个强调色 ——
+ *    写死深色或浅色的样式在另一种主题下必有一处看不清；
+ * 2. `--panel-*` 是留给宿主覆写的钩子（`var(--panel-line, rgba(127,127,127,.38))`），
+ *    每个都有兜底值，所以宿主不定义也能正常显示；
+ * 3. 布局用 flex + `min-width: 0`；**自适应**靠 `auto-fit` 栅格、flex 换行与两档断点，
+ *    而不是让用户去拖窗口；
+ * 4. 面板里没有会话卡片，也就没有对应的 `.session-*` 规则 —— 会话状态只决定按钮可用性。
+ */
+
+/* ------------------------------------------------------------ 设计令牌 */
+
+:root {
+  color-scheme: light dark;
+
+  --panel-line: rgba(127, 127, 127, 0.38);
+  --panel-line-soft: rgba(127, 127, 127, 0.22);
+  --panel-fill: rgba(127, 127, 127, 0.1);
+  --panel-fill-strong: rgba(127, 127, 127, 0.18);
+  --panel-card: rgba(127, 127, 127, 0.05);
+  --panel-head: rgba(127, 127, 127, 0.14);
+  --panel-muted: rgba(127, 127, 127, 0.95);
+
+  --panel-accent: #3b6ef0;
+  --panel-ok: #2f9e5f;
+  --panel-warn: #cc8a00;
+  --panel-error: #d24a43;
+  /* 链接色跟着当前文字色走：宿主是深色主题时 `currentColor` 是浅色，混出来的蓝也变亮，
+     写死一种蓝在另一半主题里必然看不见。`color-mix` 不支持时退回纯强调色。 */
+  --panel-link: var(--panel-accent);
+
+  --panel-radius: 10px;
+  --panel-radius-sm: 7px;
+  --panel-gap: 10px;
+  --panel-pad: 11px 12px;
+}
+
+@supports (color: color-mix(in srgb, red 10%, transparent)) {
+  :root { --panel-link: color-mix(in srgb, var(--panel-accent) 60%, currentColor); }
+}
+
+* { box-sizing: border-box; }
+
+/* `hidden` 必须压过后面的 `display: flex`，否则 `.pager-row` 这类容器藏不住。 */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: transparent;
+  color: inherit;
+  font: 13px/1.55 system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 细滚动条：窄栏里默认滚动条会吃掉几像素宽度，看起来还很脏。 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-line) transparent;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+::-webkit-scrollbar-thumb {
+  background: var(--panel-line);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--panel-muted);
+  background-clip: content-box;
+}
+
+#app {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.zt-app { height: 100%; }
+.zt-bug-workspace { display: flex; flex-direction: column; gap: var(--panel-gap); min-width: 0; }
+.zt-worklog-workspace { min-width: 0; }
+nav button[aria-pressed="true"] {
+  border-color: var(--panel-accent);
+  background: color-mix(in srgb, var(--panel-accent) 13%, transparent);
+  font-weight: 650;
+}
+
+.zt-loading {
+  margin: 14px 12px;
+  font-size: 12px;
+  color: var(--panel-muted);
+}
+
+/* ------------------------------------------------------------ 骨架 */
+
+/* 上滚区 + 常驻底部日志：日志不跟着页面滚走，失败信息才不会「刷一下就不见了」。 */
+.stack {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+  padding: var(--panel-gap);
+}
+
+/* ------------------------------------------------------------ 工作台总览 */
+
+/*
+ * 顶部一行「我在哪、能不能干活」：标题 + 两个状态胶囊 + 同步按钮。
+ * 原先这些信息散在配置摘要、按钮 title 和日志里，用户得先点一下才知道哪里没就绪。
+ */
+.workspace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.workspace-title {
+  flex: 1 1 12ch;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.workspace-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* 状态胶囊：`currentColor` 描边，深浅主题都不用另写一套。 */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--panel-muted);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  opacity: 0.85;
+}
+
+.status-chip[data-tone='ok'] { color: var(--panel-ok); opacity: 1; }
+.status-chip[data-tone='warn'] { color: var(--panel-warn); opacity: 1; }
+.status-chip[data-tone='accent'] { color: var(--panel-link); opacity: 1; }
+.status-chip[data-tone='muted'] { opacity: 0.75; }
+
+/* 胶囊前的小圆点：一眼分清「已就绪 / 没就绪」，不靠颜色单独承担信息。 */
+.status-chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+/* 列表标题旁的条数：数据本身，不加圆点（圆点留给「状态」）。 */
+.bug-count::before { display: none; }
+.bug-count { font-variant-numeric: tabular-nums; }
+
+.btn-sync { flex: 0 0 auto; }
+
+/* ------------------------------------------------------------ 卡片 */
+
+.card {
+  min-width: 0;
+  flex: 0 0 auto;
+  padding: var(--panel-pad);
+  border: 1px solid var(--panel-line-soft);
+  border-radius: var(--panel-radius);
+  background: var(--panel-card);
+}
+
+.card-head { margin-bottom: 9px; min-width: 0; }
+.card-head:last-child { margin-bottom: 0; }
+
+.card-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-head-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* 标题左侧的强调色小竖条：一眼分清卡片边界，又不抢文字。 */
+.card-head h2,
+.card-toggle {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: inherit;
+  text-align: left;
+}
+
+.card-head h2::before,
+.card-toggle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 13px;
+  margin-top: -6.5px;
+  border-radius: 999px;
+  background: var(--panel-accent);
+  opacity: 0.85;
+}
+
+.card-head h2 { margin: 0; }
+
+/* 标题栏里的展开/收起开关：长得像标题，行为像按钮（所以把按钮的默认外观清掉）。 */
+.card-toggle {
+  display: block;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.card-toggle:hover { color: var(--panel-link); }
+
+.spacer { flex: 1 1 auto; min-width: 0; }
+
+/* 折叠 = 只留标题栏那一行。`.card-body` 由 JS 置 `hidden`，CSS 只负责把留白收掉。 */
+.card.is-collapsed { padding-bottom: 11px; }
+.card.is-collapsed .card-head { margin-bottom: 5px; cursor: pointer; }
+
+/* 折叠时露出来的那行摘要：站点 / 账号 / 登录态。 */
+.card-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-summary {
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+.card-summary-note { font-size: 11px; color: var(--panel-warn); white-space: nowrap; }
+
+/* 让 Bug 列表吃掉剩余高度：列表短时不留一大片空白；
+   列表长时**不压缩**（`flex-shrink: 0`），交给 `.stack` 出唯一的滚动条。 */
+.card-grow {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------ 表单行 */
+
+.row {
+  display: flex;
+  flex-wrap: wrap; /* 窄栏放不下一行控件：折行，而不是横向滚动 */
+  gap: 8px 10px;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.row + .row { margin-top: 9px; }
+
+/* 每行给一个基础宽度，窄了就自己换行；不写死列数，拖宽拖窄都不用改样式。 */
+.row-config .field { flex: 1 1 170px; }
+.row-scope .field { flex: 1 1 140px; }
+.row-filter .field { flex: 1 1 120px; }
+.row-actions { align-items: center; }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+.field-label { font-size: 11px; color: var(--panel-muted); }
+.field-hint { font-size: 11px; color: var(--panel-muted); }
+.field-note { margin: 9px 0 0; font-size: 12px; color: var(--panel-muted); }
+
+/* 按钮组：横向排一行，窄到放不下时整组换行（原来用 `.field` 的列方向，会竖着堆）。 */
+.field-buttons {
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+input[type='text'],
+input[type='password'],
+input[type='search'],
+textarea,
+.select {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 9px;
+  font: inherit;
+  color: inherit;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+input:hover:not(:disabled),
+textarea:hover:not(:disabled),
+.select:hover:not(:disabled) { background: var(--panel-fill-strong); }
+
+input:disabled,
+textarea:disabled,
+.select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--panel-accent);
+  outline-offset: 1px;
+}
+
+/* 输入框的焦点用「描边 + 光圈」而不是默认轮廓：窄栏里轮廓会把相邻控件挤动。 */
+input:focus-visible,
+textarea:focus-visible,
+.select:focus-visible {
+  outline: none;
+  border-color: var(--panel-accent);
+  box-shadow: 0 0 0 3px rgba(59, 110, 240, 0.22);
+}
+
+@supports (color: color-mix(in srgb, red 10%, transparent)) {
+  input:focus-visible,
+  textarea:focus-visible,
+  .select:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--panel-accent) 25%, transparent);
+  }
+}
+
+/* ------------------------------------------------------------ 按钮 */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  color: inherit;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:hover:not(:disabled) { background: var(--panel-fill-strong); }
+.btn:active:not(:disabled) { transform: translateY(0.5px); }
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  color: #fff;
+  background: var(--panel-accent);
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--panel-accent);
+  filter: brightness(1.08);
+}
+
+/* 小按钮：行内操作要密，但 2px 上下内边距配 11px 字太小了 —— 手指和鼠标都容易点偏。
+   现在实际高度约 26px，配合 `.col-actions` 的间距在窄栏里也够用。 */
+.btn-small { padding: 4px 9px; font-size: 11.5px; border-radius: 6px; }
+
+.btn-quiet {
+  background: transparent;
+  border-color: var(--panel-line-soft);
+}
+
+.btn-quiet:hover:not(:disabled) { background: var(--panel-fill); }
+
+/* ------------------------------------------------------------ 状态与提示 */
+
+.config-state {
+  margin: 9px 0 0;
+  font-size: 12px;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+.config-state.ok { color: var(--panel-ok); }
+
+/* 链接统一走 `--panel-link`：默认的 UA 蓝在深色底上几乎看不见。 */
+a { color: var(--panel-link); }
+
+.hint { margin: 6px 0 0; font-size: 12px; color: var(--panel-muted); }
+.empty { margin: 6px 0 0; font-size: 12px; color: var(--panel-muted); }
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius-sm);
+}
+
+.notice-error { border-color: var(--panel-error); color: var(--panel-error); }
+
+/* 需要用户去某个区域操作时闪一下：只写日志的话用户不知道该去哪儿补。 */
+.flash { animation: panel-flash 1.2s ease-in-out 2; }
+
+@keyframes panel-flash {
+  0%, 100% { box-shadow: none; }
+  50% { box-shadow: 0 0 0 2px var(--panel-warn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash { animation: none; box-shadow: 0 0 0 2px var(--panel-warn); }
+}
+
+/* ------------------------------------------------------------ 确认 / 完成的备注条 */
+
+/*
+ * 内联在列表上方的一条，代替浏览器 `prompt()` —— DSH 桌面版（Electron）没有实现 `window.prompt`，
+ * 用它收备注等于按钮点了没反应。强调色描边 + 淡底：一眼看出「有个动作正等着你处理」。
+ */
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 9px;
+  padding: 8px 10px;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-accent);
+  border-radius: var(--panel-radius-sm);
+}
+
+.action-bar-title {
+  flex: 0 0 auto;
+  padding-top: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 这是哪一条 Bug、点了会变成什么：写操作不能只给编号就执行。 */
+.action-bar-meta {
+  flex: 1 1 100%;
+  order: -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 动作就近反馈：日志卡片默认折叠在底部，成功/失败必须也在列表上方说一句。 */
+.action-feedback {
+  margin: 0 0 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line);
+  border-left: 3px solid var(--panel-muted);
+  border-radius: var(--panel-radius-sm);
+}
+
+.action-feedback[data-tone='ok'] { color: var(--panel-ok); border-left-color: var(--panel-ok); }
+.action-feedback[data-tone='warn'] { color: var(--panel-warn); border-left-color: var(--panel-warn); }
+.action-feedback[data-tone='error'] { color: var(--panel-error); border-left-color: var(--panel-error); }
+
+.action-bar-note {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+  min-height: 54px;
+  resize: vertical;
+}
+
+.action-bar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------ 范围摘要与扫描范围 */
+
+/* 「执行「X」 · 项目Y · 状态 未解决 · 指派给 dev1」：一行说清现在看的是什么。 */
+.scope-summary {
+  margin: 9px 0 0;
+  font-size: 11px;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 列表上方的工具条：左边翻页，右边如实回报扫了多少。窄了就换行。 */
+.list-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.pager-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager-info {
+  font-size: 12px;
+  color: var(--panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 后端如实回报的「到底扫了多少」：一行小字，不和表格正文抢注意力。 */
+.scanned-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+/* truncated 时必须显眼：部分结果被当成全部是最容易误判的一种错，所以加边框 + 警告色。 */
+.scanned-note.scanned-warn {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--panel-warn);
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-warn);
+  border-radius: var(--panel-radius-sm);
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ------------------------------------------------------------ Bug 表格 */
+
+.table-status { margin: 0; font-size: 12px; color: var(--panel-muted); }
+
+/* 表格自己双向滚动：窄栏里挤扁列会让标题没法看，整页横向滚动又会让日志跑出视野。
+   `card-grow` 给了它一个有限高度，所以这里的纵向滚动是真的能用上的。 */
+.table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  overflow: auto;
+}
+
+.bug-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  min-width: 620px;
+  font-size: 12px;
+}
+
+.bug-table th,
+.bug-table td {
+  padding: 6px 9px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--panel-line-soft);
+}
+
+.bug-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  /* 半透明中性底 + 模糊：滚动时表头仍能盖住下面的行，深浅主题都不突兀。 */
+  background: var(--panel-head);
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--panel-muted);
+  border-bottom: 1px solid var(--panel-line);
+}
+
+.bug-table tbody tr:hover td { background: var(--panel-fill); }
+
+.col-id {
+  width: 5.5em;
+  color: var(--panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.col-title { min-width: 16em; }
+
+/* 状态 / 严重程度 / 优先级 / 指派给都是短值：断行只会让行高参差不齐。 */
+.col-status,
+.col-severity,
+.col-pri,
+.col-assignee { white-space: nowrap; }
+
+.col-title a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 标题本身就是「看详情」的按钮：长得像标题（否则一列蓝按钮会盖过 Bug 标题），
+   但鼠标、键盘、读屏都当它是按钮。 */
+.link-like {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.link-like:hover:not(:disabled) { color: var(--panel-link); }
+
+/* 正在取详情时不能重复点（`withBusy` 会禁用），要让「点了没反应」看得出来。 */
+.link-like:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+/* 标题右边的「禅道」外链：小字，别和标题抢注意力。 */
+.cell-link {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--panel-muted);
+  white-space: nowrap;
+}
+
+.cell-note { margin-left: 4px; font-size: 11px; color: var(--panel-muted); }
+
+.col-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.col-actions .btn + .btn { margin-left: 4px; }
+
+/* ------------------------------------------------------------ 日志 */
+
+/* 常驻底部的日志卡片：默认折叠成一行（标题栏里有未读数与最近一条），展开才占高度。 */
+.card-log {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 34vh;
+  background: var(--panel-card);
+  border: none;
+  border-top: 1px solid var(--panel-line);
+  border-radius: 0;
+}
+
+/* 日志正文同样要能被压缩：列表内部滚动靠的就是这条链上每一层都 `min-height: 0`。 */
+.card-log .card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 折叠时标题栏也吸在底部：点一下就能展开，不用先滚到页面底端。 */
+.card-log.is-collapsed .card-head { cursor: pointer; }
+
+.log-badge {
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--panel-link);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.log-summary {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+.log-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--panel-line-soft);
+}
+
+.log-time { color: var(--panel-muted); font-variant-numeric: tabular-nums; }
+.log-level { color: var(--panel-muted); }
+.log-ok .log-level { color: var(--panel-ok); }
+.log-warn .log-level { color: var(--panel-warn); }
+.log-error .log-level { color: var(--panel-error); }
+.log-message { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.log-hint { flex-basis: 100%; color: var(--panel-muted); }
+
+.log-preview { flex-basis: 100%; }
+.log-preview summary { cursor: pointer; color: var(--panel-muted); }
+
+.log-preview pre {
+  margin: 4px 0;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line-soft);
+  border-radius: var(--panel-radius-sm);
+}
+
+/* ------------------------------------------------------------ Bug 详情弹层 */
+
+/*
+ * 自建 overlay（不是 `<dialog>`）：遮罩用半透明灰，只在最外层加一层轻微模糊 ——
+ * 写死深色遮罩会让浅色主题下的面板显得发灰，而纯透明又看不出「底层点不动了」。
+ */
+.modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(127, 127, 127, 0.35);
+  backdrop-filter: blur(2px);
+}
+
+.modal-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  /* 不透明底：面板本身是透明背景，弹层必须自己给底色才不会和底下的数据糊在一起。
+     宿主没有 `--panel-surface` 时退回 `Canvas`（系统色），深浅主题都会给对。 */
+  background: var(--panel-surface, Canvas);
+  border: 1px solid var(--panel-line);
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
+  animation: panel-pop 0.16s ease-out;
+}
+
+@keyframes panel-pop {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-dialog { animation: none; }
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--panel-line-soft);
+}
+
+/* 标题可能很长（`Bug #101 · 按钮点不动…`）：让它换行，不要把关闭按钮挤出屏幕。 */
+.modal-title {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line-soft);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.modal-close:hover { background: var(--panel-fill-strong); }
+
+/* 只有正文滚：标题栏与关闭按钮始终留在视野里。 */
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.detail-links { margin: 0 0 9px; font-size: 12px; overflow-wrap: anywhere; }
+
+/* 字段区：窄栏自动降成一列，宽一点时两列 —— 用 auto-fit 而不是媒体查询，
+   这样 iframe 被拖宽变窄都不用另写一套。 */
+.detail-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 4px 12px;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 0;
+  font-size: 12px;
+  border-bottom: 1px dotted var(--panel-line-soft);
+}
+
+.field-name { flex: 0 0 auto; min-width: 5em; color: var(--panel-muted); }
+.field-value { flex: 1 1 40%; min-width: 0; overflow-wrap: anywhere; }
+.field-value-muted { flex: 1 1 40%; min-width: 0; color: var(--panel-muted); }
+
+.detail-section { margin-top: 14px; }
+.detail-title { margin: 0 0 5px; font-size: 12px; font-weight: 600; }
+
+/* 重现步骤 / 期望结果 / 投递文案：保留换行（禅道里是富文本，转出来就是带 \n 的纯文本）。 */
+.detail-pre {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 40vh;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line-soft);
+  border-radius: var(--panel-radius-sm);
+}
+
+/* ------------------------------------------------------------ 图片网格 */
+
+/*
+ * `auto-fit` 而不是 `auto-fill`：两者都会按时长切列，但 `auto-fill` **保留空轨道** ——
+ * 一张图放在 600px 宽的弹层里只占 150px，右边三列全是空的（这正是「图太小看不清」的原因）。
+ * `auto-fit` 会把空轨道折叠掉，单张图直接铺满整行；多张图才并排。
+ */
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.image-cell {
+  margin: 0;
+  min-width: 0;
+  padding: 4px;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line-soft);
+  border-radius: var(--panel-radius-sm);
+}
+
+.image-link { display: block; }
+
+.bug-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* 原来卡在 180px：Bug 截图里的界面细节一个字都看不清。放到视口高度的一部分，
+     再高的图也不至于把「重现步骤」挤出屏幕；要看全图就点开原图。 */
+  max-height: 62vh;
+  object-fit: contain;
+  /* 棋盘格底：透明 PNG 在深色主题下也能看出边界。 */
+  background: rgba(127, 127, 127, 0.12);
+  border-radius: 5px;
+}
+
+/* 图注：只有禅道真的给了说明文字时才会出现（见 meaningfulImageAlt）。 */
+.image-caption {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 图片加载失败的可读提示：替代破图，而不是留一个灰色方块。 */
+.image-error {
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--panel-error);
+  border: 1px dashed var(--panel-error);
+  border-radius: var(--panel-radius-sm);
+  overflow-wrap: anywhere;
+}
+
+/* 服务端给的具体原因：比「打不开」有用得多，所以单独一行、别跟标题挤在一起。 */
+.image-reason {
+  margin: 4px 0 6px;
+  font-size: 11px;
+  color: var(--panel-muted);
+}
+
+.image-error .btn-small { margin-top: 2px; }
+
+/* ------------------------------------------------------------ 自适应：窄栏 */
+
+/*
+ * 窄栏里 7 列表格无论怎么滚都难读，所以直接换一种形态：
+ * 每个 Bug 变成一张小卡片，列名靠 `td[data-label]::before` 显示。
+ * 断点取 640px —— 再窄一点就把列挤成十几个像素，不如整体换布局。
+ */
+@media (max-width: 640px) {
+  .bug-table { min-width: 0; }
+  .bug-table thead { display: none; }
+  .bug-table,
+  .bug-table tbody { display: block; }
+
+  /* 卡片形态整块高度由内容决定，纵向不再自己滚 —— 否则窄栏里会出现
+     「列表内滚 + 整页滚」两层，滚轮到底算哪一个全看指针停在哪。 */
+  .table-scroll {
+    overflow-x: visible;
+    overflow-y: visible;
+    flex: 0 0 auto;
+  }
+
+  /*
+   * 每张卡是一段 flex 行：ID 和标题同一行，四个短字段共享随后的行（够宽就并排、
+   * 不够就换行），操作按钮最后独占一行。原来是 7 个 `td` 各占一行，卡片又高又空。
+   */
+  .bug-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 10px;
+    margin-bottom: 8px;
+    padding: 9px 10px;
+    background: var(--panel-fill);
+    border: 1px solid var(--panel-line-soft);
+    border-radius: var(--panel-radius-sm);
+  }
+
+  .bug-table tbody tr:last-child { margin-bottom: 0; }
+
+  .bug-table td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .bug-table tbody tr:hover td { background: transparent; }
+
+  .bug-table td[data-label]::before {
+    content: attr(data-label) '：';
+    font-size: 11px;
+    color: var(--panel-muted);
+  }
+
+  /* `order` 决定阅读顺序：编号 → 标题 → 状态 / 严重程度 / 优先级 / 指派给 → 操作。 */
+  .bug-table td.col-id {
+    order: 1;
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .bug-table td.col-title {
+    order: 2;
+    flex: 1 1 70%;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .col-status { order: 3; }
+  .col-severity { order: 4; }
+  .col-pri { order: 5; }
+  .col-assignee { order: 6; }
+
+  .bug-table td.col-status,
+  .bug-table td.col-severity,
+  .bug-table td.col-pri,
+  .bug-table td.col-assignee {
+    flex: 0 1 auto;
+    font-size: 11.5px;
+  }
+
+  .bug-table td.col-actions {
+    order: 7;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1 1 100%;
+    padding-top: 5px;
+    /* 桌面表格里 `.col-actions` 是 `width: 1%`（让列尽量窄）；
+       卡片形态下它变成 flex 容器，1% 会把按钮挤成一列，必须还回去。 */
+    width: auto;
+    white-space: normal;
+  }
+
+  .bug-table td.col-actions .btn + .btn { margin-left: 0; }
+}
+
+@media (max-width: 440px) {
+  .stack { padding: 8px; gap: 8px; }
+  .card { padding: 10px; }
+  /* 按钮组整行占满：窄栏里两个按钮挤在输入框右边会互相压字。 */
+  .field-buttons { flex-basis: 100%; }
+  .field-buttons .btn { flex: 1 1 auto; }
+  /* 备注条同理：备注框一行、提交 / 取消一行。 */
+  .action-bar-note { flex-basis: 100%; }
+  .action-bar-buttons { flex-basis: 100%; }
+  .action-bar-buttons .btn { flex: 1 1 auto; }
+  /* 卡片里的操作按钮等宽平分：最窄的一档手指点得到，也不会参差不齐。 */
+  .bug-table td.col-actions .btn { flex: 1 1 auto; }
+  /* 顶部工具区整行占满：标题和胶囊挤在一行会互相压字。 */
+  .workspace-tools { flex-basis: 100%; }
+  .workspace-tools .btn-sync { flex: 1 1 auto; }
+  /* 窄栏里弹层几乎占满，留白给少一点：重现步骤才有多几行能看。 */
+  .modal-root { padding: 6px; }
+  .modal-dialog { border-radius: 10px; }
+  /* 最窄的一档：字段与图片都单列（`auto-fit` 在 240px 时长已经会自己降成一列，这里只是明说）。 */
+  .detail-fields { grid-template-columns: 1fr; }
+  .image-grid { grid-template-columns: 1fr; }
+  .bug-image { max-height: 52vh; }
+}

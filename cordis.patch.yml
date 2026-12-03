@@ -1,0 +1,18 @@
+# dsh-zentao-bugfix bundle 层：把插件挂进 profile。
+# 本文件是 package.json 里 dsh.bundle.patch 指向的 patch 层。
+# 层语义：YAML 数组，每项是一个行动词；insert 往组合后的配置里追加插件行。
+# 全部可调项都在 config 里（缺省字段用插件内置默认值），例如：
+#   config:
+#     mountPath: /dsh-zentao-bugfix   # 面板与 API 的挂载前缀
+#     tabLabel: 禅道 Bug              # 右侧栏 tab 的名字
+#     credentialRef: ZENTAO_PASSWORD  # 存禅道密码用的 DSH 凭据引用名
+#     dataDir: null                   # 默认 ~/.dsh/dsh-zentao-bugfix
+#     requestTimeoutMs: 15000         # 单次禅道请求超时
+#     pageSize: 50                    # Bug / 项目 / 执行列表每页条数
+#     allowRemote: false              # 默认只允许本机访问面板与 API
+#     token: ''                       # 允许远程时必须配；面板请求要带上
+#     promptTemplate: null            # 投递文案模板（null = 内置模板）
+- insert:
+    - id: dsh-zentao-bugfix
+      name: dsh-zentao-bugfix
+      config: {}
